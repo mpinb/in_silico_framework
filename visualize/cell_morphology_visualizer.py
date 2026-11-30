@@ -114,12 +114,12 @@ class CMVDataParser:
     def __init__(
         self, 
         cell, 
-        align_trunk=True, 
+        align_trunk=False, 
         t_start=None, t_stop=None, t_step=None):
         """
         Args:
             cell (:class:`~single_cell_parser.cell.Cell`): Cell object
-            align_trunk (bool): Whether or not to align the cell trunk with the z-axis.
+            align_trunk (bool): Whether or not to align the cell trunk with the z-axis. Defaults to False. Only works for cells with a main bifurcation, such as L5PTs.
             t_start (float): Time point where we want to start visualizing. By default, this gets initialized to the start of the simulation.
             t_stop (float): Time point where the visualization of the simulation stops. By default, this gets initialized to the end of the simulation.
             t_step (float): Time interval for visualization. By default, the simulation is chopped to the specified t_begin and t_stop, and evenly divided in 10 timesteps.
@@ -829,13 +829,13 @@ class CellMorphologyVisualizer(CMVDataParser):
     def __init__(
         self, 
         cell, 
-        align_trunk=True, 
+        align_trunk=False, 
         t_start=None, t_stop=None, t_step=None):
         """Initializes the CellMorphologyVisualizer object.
                 
         Args:
             cell (:class:`~single_cell_parser.cell.Cell`): Cell object
-            align_trunk (bool): Whether or not to align the cell trunk with the z-axis.
+            align_trunk (bool): Whether or not to align the cell trunk with the z-axis. Defaults to False. Only works for cells with a main bifurcation, such as L5PTs.
             t_start (float): start time point of our time series visualization
             t_stop (float): last time point of our time series visualization
             t_step (float): time between the different time points of our visualization
@@ -1312,7 +1312,7 @@ class CellMorphologyInteractiveVisualizer(CMVDataParser):
     def __init__(
         self,
         cell,
-        align_trunk=True,
+        align_trunk=False,
         dash_ip=None,
         show=True,
         renderer="notebook_connected",
@@ -1323,7 +1323,7 @@ class CellMorphologyInteractiveVisualizer(CMVDataParser):
         
         Args:
             cell (:class:`~single_cell_parser.cell.Cell`): Cell object
-            align_trunk (bool): Whether or not to align the cell trunk with the z-axis.
+            align_trunk (bool): Whether or not to align the cell trunk with the z-axis. Defaults to False. Only works for cells with a main bifurcation, such as L5PTs.
             dash_ip (str): IP address to run dash server on.
             show (bool): set to False for testing
             renderer (str): Type of backend renderer to use for rendering the javascript/HTML VBox. Defaults to "notebook_connected"

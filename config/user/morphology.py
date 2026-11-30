@@ -33,7 +33,7 @@ If a connections spreadsheet contains labels "BASAL", it will be converted to "D
 
 SWC_LABEL_MAP = {
     1: 'Soma', 
-    2: "AIS", 
+    2: "Axon", 
     3: "Dendrite", 
     4: "ApicalDendrite", 
     5: "Myelin"

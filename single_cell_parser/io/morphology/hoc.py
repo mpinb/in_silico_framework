@@ -43,6 +43,8 @@ def _extract_label_and_name_from_hoc(
     if hoc_prefix.lower() in remap_labels:
         rename_label = [k for k in remap_labels if k.lower() == hoc_prefix.lower()][0]
         hoc_prefix = remap_labels[rename_label]
+        if remap_labels[rename_label] is None: 
+            hoc_prefix = rename_label
         sec_name = f"{hoc_prefix}"
         if hoc_suffix: sec_name += str(hoc_suffix)
     else:
@@ -92,7 +94,7 @@ def read_hoc(
         raise IOError('Input file is not a .hoc file!')
 
     # Build the effective mapping
-    label_remapper = HOC_LABEL_MAP
+    label_remapper = dict(HOC_LABEL_MAP)
     if remap_labels is not None: label_remapper.update(remap_labels)
     label_remapper = {k.lower(): v for k, v in label_remapper.items()}
 
