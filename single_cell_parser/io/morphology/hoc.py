@@ -94,7 +94,7 @@ def read_hoc(
         raise IOError('Input file is not a .hoc file!')
 
     # Build the effective mapping
-    label_remapper = HOC_LABEL_MAP
+    label_remapper = dict(HOC_LABEL_MAP)
     if remap_labels is not None: label_remapper.update(remap_labels)
     label_remapper = {k.lower(): v for k, v in label_remapper.items()}
 
