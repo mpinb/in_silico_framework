@@ -31,7 +31,6 @@ from ..combiner import Combiner
 from ..evaluator import Evaluator
 from .L5tt_parameter_setup import (
     get_L5tt_template,
-    get_L5tt_template_v2,
     set_ephys,
     set_hot_zone,
     set_many_param,
