@@ -318,7 +318,7 @@ class ISFDataBase:
         if Path.exists(self._basedir/'dbcore.pickle'):
             # Dev note: this should only be relevant for the IBS team in Bonn/Amsterdam. newer versions of ISF never shipped with ModelDataBase
             raise db_exceptions.DataBaseException(
-                "You are reading a legacy ModelDataBase using ISFDataBase. You should either configure your ISF to use ModelDataBase (in the config module), or import compatibility from ibs_projects"
+                "You are reading a legacy ModelDataBase using ISFDataBase. You should either configure your ISF to use ModelDataBase (in the config module), or import isf_legacy_compatibility from ibs_projects"
             )
         
     def _infer_missing_metadata(self):
