@@ -149,6 +149,7 @@ def restore_cell_from_serializable_object(sc):
         axon = False
         if 'AIS' in set([sec['label'] for sec in sc['sections']]):
             axon = True
+        axon_replacement_type = sc['parameters'].get('axon_replacement_type', 'hay2013')
 
         parser = CellParser(morph_fn)
         with silence_stdout:
@@ -157,7 +158,8 @@ def restore_cell_from_serializable_object(sc):
             parser.spatialgraph_to_cell(
                 NTParameterSet(sc['parameters']),
                 axon,
-                scaleFunc=None
+                scaleFunc=None,
+                axon_replacement_type=axon_replacement_type
                 )
 
             # the following is needed to assure that the reconstructed cell

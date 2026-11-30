@@ -94,7 +94,10 @@ def create_cell(
         parameters (:class:`~single_cell_parser.parameters.NTParameterSet`):
             A :ref:`cell_parameters_format` object.
             Should include at least the keys 'filename' and one key per structure present in the :ref:`morphology_file_format` file (e.g. "AIS", "Soma" ...).
-            Optional keys include: ``cell_modify_functions``, ``discretization``
+            Optional keys include: ``cell_modify_functions``, ``discretization``, ``axon_replacement_type``.
+            If the key "AIS" is present, the axon in the morphology file is replaced by a custom axon,
+            whose type is set by ``axon_replacement_type``: ``"hay2013"`` (default) or ``"bluepyopt"``
+            (see :meth:`~single_cell_parser.cell_parser.CellParser.spatialgraph_to_cell`).
         allPoints (bool):
             Whether or not to use all the points in the :ref:`morphology_file_format` file, or one point per segment (according to the distance-lambda rule).
             Will be passed to ``full`` in :meth:`~single_cell_parser.cell_parser.CellParser.determine_nseg`
@@ -116,10 +119,11 @@ def create_cell(
 
     if "AIS" in list(parameters.keys()):
         axon = True
+    axon_replacement_type = parameters.get("axon_replacement_type", "hay2013")
 
     logger.info("Loading cell morphology...")
     parser = CellParser(fn=parameters.filename)
-    parser.spatialgraph_to_cell(parameters, axon, scaleFunc)
+    parser.spatialgraph_to_cell(parameters, axon, scaleFunc, axon_replacement_type=axon_replacement_type)
     if setUpBiophysics:
         logger.info("Setting up biophysical model...")
         parser.set_up_biophysics(parameters, allPoints)

@@ -120,6 +120,13 @@ All other remaining parameters of a range mechanism must be valid attributes of 
 
 Conductance densities are given in :math:`S/cm^2`, spatial coordinates and distances in :math:`\mu m`, and time in :math:`ms`.
 
+If the key ``AIS`` is present, the axon in the morphology file is ignored and replaced by a custom axon.
+The optional key ``axon_replacement_type`` selects which one:
+
+- ``"hay2013"`` (default): axon hillock and AIS (both labelled ``AIS``) and myelin (labelled ``Myelin``), see :meth:`~single_cell_parser.cell_parser.CellParser._create_ais_Hay2013`.
+- ``"bluepyopt"``: the two-section axon stub of bluepyopt (both labelled ``AIS``, no myelin), see :meth:`~single_cell_parser.cell_parser.CellParser._create_ais_bluepyopt`.
+  Parameters of a ``Myelin`` key are then skipped with a warning, as there are no myelin sections.
+
 
 To access different structures of a cell::
 

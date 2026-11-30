@@ -32,6 +32,8 @@ __date__    = "2012-03-08"
 
 logger = logging.getLogger("ISF").getChild(__name__)
 
+AXON_REPLACEMENT_TYPES = ("hay2013", "bluepyopt")
+
 
 class CellParser(object):
     '''Configure a :class:`~single_cell_parser.cell.Cell` object from a :ref:`morphology_file_format` file.
@@ -70,7 +72,8 @@ class CellParser(object):
         parameters=None, 
         axon=False, 
         scaleFunc=None,
-        force_connect_soma_halfway=True
+        force_connect_soma_halfway=True,
+        axon_replacement_type="hay2013"
         ):
         '''Create a :class:`~single_cell_parser.cell.Cell` object from the :ref:`morphology_file_format`.
         
@@ -78,7 +81,7 @@ class CellParser(object):
         
         Args:
             axon (bool): 
-                Whether or not to add a custom axon initial segment (AIS) instead of the one in the morphology file. If ``True``, an AIS is created according to the methods described in :cite:t:`Hay_Schuermann_Markram_Segev_2013`.
+                Whether or not to add a custom axon initial segment (AIS) instead of the one in the morphology file. If ``True``, the AIS is created as specified by :paramref:`axon_replacement_type`.
             force_connect_soma_halfway (bool): 
                 Force direct descendants of the soma to connect to the soma at :math:`x=0.5`.
                 Sections that connect to soma at :math:`x=0` mess up the calculation of :math:`R_a`.
@@ -86,9 +89,16 @@ class CellParser(object):
                 to preserve continuity between :ref:`swc_file_format` and :ref:`hoc_file_format` in those cases where :ref:`hoc_file_format` defines connectivity
                 between soma and child sections in ways that :ref:`swc_file_format` can't define (i.e. continuous coordinate that lands in-between points)
                 Default is ``True``. 
+            axon_replacement_type (str):
+                Which custom axon to create if :paramref:`axon` is ``True``.
+                ``"hay2013"`` (default) creates an axon hillock, AIS and myelin according to :cite:t:`Hay_Schuermann_Markram_Segev_2013`.
+                ``"bluepyopt"`` creates the two-section axon stub that bluepyopt uses to replace the axon of a morphology.
+
+        Raises:
+            ValueError: If :paramref:`axon_replacement_type` is not one of ``"hay2013"`` or ``"bluepyopt"``.
 
         See also:
-            :meth:`~_create_ais_Hay2013` for how a custom AIS is created.
+            :meth:`~_create_ais_Hay2013` and :meth:`~_create_ais_bluepyopt` for how a custom AIS is created.
         
         .. deprecated:: 0.1.0
             The `scaleFunc` argument is deprecated and will be removed in a future version.
@@ -100,6 +110,8 @@ class CellParser(object):
             Instead of passing parameters as a keyword, the :ref:`cell_parameters_format` file is used to apply biophysical mechanisms during :func:`set_up_biophysics`.
         
         '''
+        if axon_replacement_type not in AXON_REPLACEMENT_TYPES:
+            raise ValueError("Unknown axon_replacement_type '{}'. Must be one of {}".format(axon_replacement_type, AXON_REPLACEMENT_TYPES))
         # Skip reading axon in morph file if we build it manually
         label_map = {"axon": None, "myelin": None} if axon == True else {}
         edgeList = read_morphology(fn=self.path, remap_labels=label_map)
@@ -125,9 +137,10 @@ class CellParser(object):
                 self.cell.soma = sec
 
         ## add axon initial segment, myelin and nodes
-        if axon:
+        if axon and axon_replacement_type == "hay2013":
             self._create_ais_Hay2013()
-            # self._create_ais()
+        elif axon and axon_replacement_type == "bluepyopt":
+            self._create_ais_bluepyopt()
 
         ## add dendritic spines (Rieke)
         try:
@@ -223,6 +236,11 @@ class CellParser(object):
                 continue
             if label == 'discretization':
                 continue
+            if label == 'axon_replacement_type':
+                continue
+            if label == 'Myelin' and label not in self.cell.structures:
+                logger.warning('No sections with label Myelin, skipping its parameters')
+                continue
             #if not 'rieke_spines' in parameters.spatialgraph_modify_functions.keys():
             #    if label == 'SpineHead' or label == 'SpineNeck':
             #        continue
@@ -246,6 +264,10 @@ class CellParser(object):
             if label == 'spatialgraph_modify_functions':
                 continue
             if label == 'discretization':
+                continue
+            if label == 'axon_replacement_type':
+                continue
+            if label == 'Myelin' and label not in self.cell.structures:
                 continue
             try:
                 if not 'rieke_spines' in list(
@@ -1240,6 +1262,98 @@ class CellParser(object):
         hMyelin.parentID = len(self.cell.sections) - 1
         hMyelin.nseg = myelinSeg
         self.cell.sections.append(hMyelin)
+
+    def _create_ais_bluepyopt(self):
+        r'''Create a two-section axon stub (AIS) as done by bluepyopt.
+
+        Replicates ``bluepyopt.ephys.morphologies.NrnFileMorphology.replace_axon``, which replaces the axon
+        of a morphology by two straight, unbranched sections.
+        The sections are placed along the z-axis starting from the bottom of the soma, as in :meth:`_create_ais_Hay2013`:
+
+        - ``axon_0``: connected to the soma. Length: 30 :math:`\mu m`, uniform diameter :math:`D_1`, 1 segment.
+        - ``axon_0_0``: connected to the end of ``axon_0``. Length: 30 :math:`\mu m`, uniform diameter :math:`D_2`, 1 segment.
+
+        Both sections are labelled ``"AIS"``, so they receive the parameters of the ``"AIS"`` key in the :ref:`cell_parameters_format`
+        file, i.e. what bluepyopt calls the ``axonal`` parameters. No myelin is created.
+        The diameters are taken from the axon in the morphology file, as described in :meth:`_get_bluepyopt_ais_diameters`.
+
+        Note:
+            bluepyopt connects the stub to the end of the soma (:math:`x=1`).
+            Here, it is connected to the soma center (:math:`x=0.5`), as the AIS in :meth:`_create_ais_Hay2013`.
+        '''
+        aisLength = 30.0  # [um]
+        aisSeg = 1
+        aisDiameters = self._get_bluepyopt_ais_diameters()
+
+        logger.info('Creating bluepyopt AIS')
+        logger.debug('    AIS diameters: {:.3f}, {:.3f}'.format(*aisDiameters))
+
+        zAxis = np.array([0, 0, 1])
+
+        soma = self.cell.soma
+        somaCenter = np.array(soma.pts[len(soma.pts) // 2])
+        somaRadius = 0.5 * soma.diamList[len(soma.pts) // 2]
+        somaID = 0
+        for i in range(len(self.cell.sections)):
+            sec = self.cell.sections[i]
+            if sec.label == 'Soma':
+                somaID = i
+                break
+
+        aisBegin = somaCenter - somaRadius * zAxis
+        parentID = somaID
+        parentx = 0.5
+        for aisName, aisDiam in zip(['axon_0', 'axon_0_0'], aisDiameters):
+            ais = [aisBegin, aisBegin - aisLength * zAxis]
+            hAis = PySection(aisName, self.cell.id, 'AIS')
+            hAis.set_3d_geometry(ais, [aisDiam, aisDiam])
+            hAis.parentx = parentx
+            hAis.parentID = parentID
+            hAis.nseg = aisSeg
+            self.cell.sections.append(hAis)
+            aisBegin = ais[-1]
+            parentID = len(self.cell.sections) - 1
+            parentx = 1.0
+
+    def _get_bluepyopt_ais_diameters(self):
+        r'''Get the diameters of the bluepyopt axon stub from the axon in the morphology file.
+
+        The morphology file is read a second time, keeping the axon (label ``"Axon"``) that :meth:`spatialgraph_to_cell` skips.
+        As in ``bluepyopt.ephys.morphologies.NrnFileMorphology.replace_axon``, the diameters :math:`D_1, D_2` of the two
+        stub sections (see :meth:`_create_ais_bluepyopt`) are:
+
+        - :math:`D_1`: the diameter of the first axonal section.
+        - :math:`D_2`: the diameter of the first axonal section whose midpoint has a path distance :math:`> 60 \mu m`
+          from the soma center, or :math:`D_1` if there is no such section.
+        - Without axonal sections: :math:`D_1 = D_2 = 1 \mu m`.
+
+        Approximations compared to bluepyopt, exact for axons of uniform diameter:
+
+        - The diameter of a section is the mean of the diameters of its 3D points. bluepyopt uses NEURON's ``sec.diam``,
+          the interpolated diameter of the segment at :math:`x=0.5`.
+        - Path distances are computed from the 3D points of the sections as read, and children are assumed to connect
+          to the end of their parent (to the center for the soma).
+
+        Returns:
+            list: The diameters :math:`[D_1, D_2]` in :math:`\mu m`.
+        '''
+        edges = read_morphology(fn=self.path)
+        distanceToEnd = {}
+        axonDiamsAndMidpointDistances = []
+        for edgeID, edge in enumerate(edges):
+            if edge.label != 'Axon':
+                continue
+            length = np.sum(np.linalg.norm(np.diff(np.array(edge.edgePts), axis=0), axis=1))
+            distanceToStart = distanceToEnd.get(edge.parentID, 0.0)
+            distanceToEnd[edgeID] = distanceToStart + length
+            axonDiamsAndMidpointDistances.append((np.mean(edge.diameterList), distanceToStart + 0.5 * length))
+        if not axonDiamsAndMidpointDistances:
+            return [1.0, 1.0]
+        firstAxonDiam = axonDiamsAndMidpointDistances[0][0]
+        distalAxonDiam = next(
+            (diam for diam, midpointDistance in axonDiamsAndMidpointDistances if midpointDistance > 60.0),
+            firstAxonDiam)
+        return [float(firstAxonDiam), float(distalAxonDiam)]
 
     def rieke_spines(self, parameters):
         """Add spines with morphological features to the neuron.
