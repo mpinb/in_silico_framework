@@ -32,8 +32,6 @@ __date__    = "2012-03-08"
 
 logger = logging.getLogger("ISF").getChild(__name__)
 
-AXON_REPLACEMENT_TYPES = ("hay2013", "bluepyopt")
-
 
 class CellParser(object):
     '''Configure a :class:`~single_cell_parser.cell.Cell` object from a :ref:`morphology_file_format` file.
@@ -110,8 +108,9 @@ class CellParser(object):
             Instead of passing parameters as a keyword, the :ref:`cell_parameters_format` file is used to apply biophysical mechanisms during :func:`set_up_biophysics`.
         
         '''
-        if axon_replacement_type not in AXON_REPLACEMENT_TYPES:
-            raise ValueError("Unknown axon_replacement_type '{}'. Must be one of {}".format(axon_replacement_type, AXON_REPLACEMENT_TYPES))
+    
+        if axon_replacement_type not in ["hay2013", "bluepyopt"]:
+            raise ValueError("Unknown axon_replacement_type '{}'".format(axon_replacement_type))
         # Skip reading axon in morph file if we build it manually
         label_map = {"axon": None, "myelin": None} if axon == True else {}
         edgeList = read_morphology(fn=self.path, remap_labels=label_map)
