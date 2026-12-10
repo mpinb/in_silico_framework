@@ -17,7 +17,7 @@
 Shared memory is a memory space that is shared between multiple processes. 
 
 Note:
-    This module is speicalized for use with SLURM HPC systems.
+    This module is specialized for use with SLURM HPC systems.
     To use with other systems, set the JOB_SHMTMPDIR environment variable to a directory in shared memory.
 """
 

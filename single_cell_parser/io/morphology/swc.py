@@ -50,7 +50,7 @@ def _get_swc_lines_per_section(
     remap_sections = remap_sections or dict()
     only_child_sections = _get_only_child_sections(sections)
     # Default types
-    label_map = {'Soma': 1, "AIS": 2, "Dendrite": 3, "ApicalDendrite": 4, "Myelin": 5}
+    label_map = {'Soma': 1, "AIS": 2, "Axon": 2, "Dendrite": 3, "ApicalDendrite": 4, "Myelin": 5}
     
     # Construct the per-section swc lines
     swc_lines_per_section = []
@@ -148,7 +148,8 @@ def write_swc(sections, of, skip_myelin=False, remap_sections=None):
             the fact that they are different sections in SWC. 
             
     Note:
-        The default labels recognized by SWC are: {'Soma': 1, "AIS": 2, "Dendrite": 3, "ApicalDendrite": 4, "Myelin": 5}
+        The default labels recognized by SWC are: {'Soma': 1, "AIS": 2, "Axon": 2, "Dendrite": 3, "ApicalDendrite": 4, "Myelin": 5}.
+        Both ISF's own axon ("AIS") and a reconstructed axon ("Axon") are written as type 2, which is read back as "Axon".
 
     Returns:
         List[List[List]]: 
@@ -409,17 +410,15 @@ def read_swc(
         logger.warning("One soma point transformed to a cable structure of three points")
 
     edge_list = []
-    insert_order = {}
     for i, sec in enumerate(sections):
-        insert_order[sec.parentID] = i
-
         if sec.label.lower() != 'soma' and sec.parentID:
-            if sec.parentID not in insert_order:
+            if sec.parentID >= i: # check insert order, i the parent should have already been added
                 raise IOError(f"Logical error: parent '{sec.parentID}' of section '{sec.label}' was not found.")
 
         if sec.label.lower() in remap_labels:
-            if remap_labels[sec.label] == None: continue
+            if remap_labels[sec.label.lower()] == None: continue
             else: sec.label = remap_labels[sec.label.lower()]
+            
         if sec.is_valid(): edge_list.append(sec)
         else: raise IOError(f"Logical error reading SWC file: invalid segment '{sec.label}'")
 

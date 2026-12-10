@@ -14,21 +14,26 @@
 # limitations under the License.
 
 """
-This directory contains the `.mod` files that define the biophysical behaviour of ion channels found in a Layer 5 Pyramidal Tract neuron (L5PT).
-In addition, it contains network connectivity parameters that define synaptic connections.
+This package contains functions to manage the NEURON mechanisms under ``config/user/mechanisms``.
 
-Importing this module on UNIX systems registers the mechanisms in NEURON namespace. 
-This only works if they are compiled, which should have happened upon configuring ISF.
-If this is not the case, you can:
+Importing this module registers the mechanisms in the NEURON namespace.
+This only works if they are compiled, which should have happened upon configuring ISF during the installation.
 
+If this is not the case, or if the mechanisms need to be recompiled, you can do this via::
 ```python
->>> from config.user import mechanisms
+>>> import mechanisms
 >>> mechanisms.are_compiled()  # check if all mechanisms are compiled
 False
 >>> mechanisms.compile_mechanisms(force_recompile=False)  # compile mechanisms if not already compiled
 >>> mechanisms.are_compiled()  # check if all mechanisms are compiled
 True
 ```
+
+Note:
+    Any change to the mechanisms needs a fresh compilation and a restart of the Python process (e.g. the Jupyter kernel),
+    because NEURON cannot unload mechanisms that are already loaded.
+    For a fresh compilation, either use ``mechanisms.compile_mechanisms(force_recompile=True)``,
+    or remove the compiled mechanisms, which are stored in an architecture-specific directory under ``config/user/mechanisms/*/<arch>``.
 
 See also:
     :mod:`config.isf_configure`

@@ -102,7 +102,7 @@ Note that the mechanism name in :ref:`mod_file_format` files are defined in the 
    The :ref:`mod_file_format` file documentation for how these files are structured.
 
 Each range mechanism must have the key ``spatial``, and its value must match one of the supported spatial profiles in ISF. All spatial profiles except for ``"uniform"`` require additional parameters that need to be defined for a given range mechanism. E.g. the exponential profile expects the parameters ``offset``, ``linScale``, ``_lambda``, ``xOffset``. Distances for these spatial profiles are calculated in terms of distance to soma.
-If ``"distance": "relative"`` is passed for a range mechanism, the distance dependency is scaled by the maximum distance of all sections with the same label. E.g. for a simple dendrite, this means that all distance metrics are scaled with the length of the longest dendrite. This is useful for setting scaling parameters without necessarily having to worry about the exact dimensions of the neurites beforehand.
+Spatial profiles except ``uniform`` and ``uniform_range`` require the key ``distance``. If it is ``"relative"``, the distance dependency is scaled by the maximum distance of all sections with the same label. E.g. for a simple dendrite, this means that all distance metrics are scaled with the length of the longest dendrite. This is useful for setting scaling parameters without necessarily having to worry about the exact dimensions of the neurites beforehand. Any other value uses absolute distances in :math:`\mu m`.
 Spatial profiles are evaluated on a segment-by-segment basis: the segment center is used as the distance dependency of each spatial profile, and channels are uniform within a single segment.
 
 .. seealso::
@@ -127,6 +127,14 @@ The optional key ``axon_replacement_type`` selects which one:
 - ``"bluepyopt"``: the two-section axon stub of bluepyopt (both labelled ``AIS``, no myelin), see :meth:`~single_cell_parser.cell_parser.CellParser._create_ais_bluepyopt`.
   Parameters of a ``Myelin`` key are then skipped with a warning, as there are no myelin sections.
 
+Other keys:
+
+- ``info`` (top level): metadata only.
+- ``NMODL_mechanisms`` (top level): ``{name: path}``; each path is passed to ``neuron.load_mechanisms``. Required by :func:`~single_cell_parser.parameters.load_NMODL_parameters`.
+- ``mech_globals`` (top level): ``{mech: {param: value}}``; sets the NEURON global ``param_mech = value``. Applied by :func:`~single_cell_parser.parameters.load_NMODL_parameters` (called by :mod:`simrun`), not by ``create_cell``.
+- ``neuron.discretization``: ``{'f': ..., 'max_seg_length': ...}``, both keys required; overrides the default spatial discretization.
+- ``neuron.<label>.mechanisms.global``: not read by ISF. Use ``mech_globals``.
+
 
 To access different structures of a cell::
 
@@ -137,6 +145,8 @@ Example::
 
     {
         'info': {...},
+        'NMODL_mechanisms': {'channels': '<path/to/mechanisms>'},
+        'mech_globals': {},
         'neuron': {
             'filename': 'getting_started/example_data/anatomical_constraints/*.hoc',
             'Soma': {
@@ -146,7 +156,6 @@ Example::
                     'ions': {'ek': -85.0, 'ena': 50.0}
                     },
                 'mechanisms': {
-                    'global': {},
                     'range': {
                         'pas': {
                             'spatial': 'uniform',
@@ -171,7 +180,7 @@ Example::
             'Myelin': {...},
             'cell_modify_functions': {
                 'scale_apical': {'scale': 2.1}
-            },
+            }},
         'sim': {
             'Vinit': -75.0,
             'tStart': 0.0,
