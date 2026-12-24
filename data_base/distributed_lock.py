@@ -201,7 +201,8 @@ def update_config(c):
 class InterProcessLockNoWritePermission:
     """Check if the target file or directory has write access, and only lock it if so.
 
-    If the user has write permissions to the path, then locking is necessary. Otherwise not, and lock acquire returns True without a lock
+    If the user has write permissions to the path, then locking is necessary. Otherwise not, and lock acquire returns True without a lock.
+    If the path does not exist yet, the write permissions of its parent directory are checked, and the lock file is created upon acquiring.
 
     See also:
     
@@ -216,7 +217,8 @@ class InterProcessLockNoWritePermission:
 
         Args:
             path (str): path to check."""
-        if os.access(path, os.W_OK):
+        lock_file_or_parent = path if os.path.exists(path) else os.path.dirname(os.path.abspath(path))
+        if os.access(lock_file_or_parent, os.W_OK):
             import fasteners
 
             self.lock = fasteners.InterProcessLock(path)
