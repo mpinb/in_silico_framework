@@ -189,10 +189,14 @@ class SqliteDict(DictClass):
         ##logger.info("opening Sqlite table %r in %s" % (tablename, filename))
         MAKE_TABLE = 'CREATE TABLE IF NOT EXISTS "%s" (key TEXT PRIMARY KEY, value BLOB)' % self.tablename
         self.conn = self._new_conn()
-        self.conn.execute(MAKE_TABLE)
-        self.conn.commit()
-        if flag == 'w':
-            self.clear()
+        try:
+            self.conn.execute(MAKE_TABLE)
+            self.conn.commit()
+            if flag == 'w':
+                self.clear()
+        except:
+            self.conn.close(force=True)
+            raise
 
     def _new_conn(self):
         return SqliteMultithread(self.filename,
@@ -396,17 +400,43 @@ class SqliteMultithread(Thread):
         self.reqs = Queue()
         self.setDaemon(True)  # python2.5-compatible
         self.exception = None
+        self.pending_res = None
         self.log = logging.getLogger('sqlitedict.SqliteMultithread')
         self.flag = flag
         self.start()
 
     def run(self):
-        if self.autocommit:
-            conn = sqlite3.connect(self.filename,
-                                   isolation_level=None,
-                                   check_same_thread=False)
-        else:
-            conn = sqlite3.connect(self.filename, check_same_thread=False)
+        conn = None
+        try:
+            if self.autocommit:
+                conn = sqlite3.connect(self.filename,
+                                       isolation_level=None,
+                                       check_same_thread=False)
+            else:
+                conn = sqlite3.connect(self.filename, check_same_thread=False)
+            self._process_requests(conn)
+        except Exception:
+            failure = sys.exc_info()
+            self.log.error('Connection to %s failed: %s', self.filename, failure[1])
+            if conn is not None:
+                conn.close()
+            self._answer_requests_with_failure(failure)
+
+    def _answer_requests_with_failure(self, failure):
+        """Raise ``failure`` in every calling thread until the connection is closed.
+
+        Calling threads block until their request is answered, so they would hang forever if this thread simply exited.
+        """
+        req, res = None, self.pending_res
+        while True:
+            self.exception = failure
+            if res:
+                res.put('--no more--')
+            if req == '--close--':
+                break
+            req, _, res, _ = self.reqs.get()
+
+    def _process_requests(self, conn):
         if not self.flag == 'r':
             conn.execute('PRAGMA journal_mode = %s' % self.journal_mode)
         conn.text_factory = str
@@ -417,6 +447,7 @@ class SqliteMultithread(Thread):
         res = None
         while True:
             req, arg, res, outer_stack = self.reqs.get()
+            self.pending_res = res
             if req == '--close--':
                 assert res, ('--close-- without return queue', res)
                 break
