@@ -82,11 +82,17 @@ class SQLiteBackend(object):
             flag = 'r'
         else:
             flag = 'c'
-        return SqliteDict(self.path, autocommit=True, flag=flag)
+        try:
+            return SqliteDict(self.path, autocommit=True, flag=flag)
+        except:
+            release_lock(self.lock)
+            raise
 
     def _close_sql(self, sqlitedict):
-        sqlitedict.close()
-        release_lock(self.lock)
+        try:
+            sqlitedict.close()
+        finally:
+            release_lock(self.lock)
 
     def __getitem__(self, arg):
         '''Backend method to retrive item from the database'''
